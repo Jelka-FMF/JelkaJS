@@ -127,6 +127,73 @@ export function cylinder(
 }
 
 /**
+ * Gets a list of lights intersecting with the cone.
+ *
+ * @param x0 The x coordinate of the cone center.
+ * @param y0 The y coordinate of the cone center.
+ * @param z0 The z coordinate of the cone center.
+ * @param psi The first rotation of the cone (in degrees).
+ * @param ksi The second rotation of the cone (in degrees).
+ * @param r The radius of the cone base.
+ * @param h The height of the cone.
+ * @param [lights] The list of lights to check. Defaults to all lights.
+ *
+ * @returns The list of lights intersecting with the cone.
+ */
+export function cone(
+  x0: number,
+  y0: number,
+  z0: number,
+  psi: number,
+  ksi: number,
+  r: number,
+  h: number,
+  lights?: number[],
+): number[] {
+  lights ??= STATE.indicesOfLights
+
+  if (r < 0 || h < 0) return []
+
+  psi = degToRad(psi)
+  ksi = degToRad(ksi)
+
+  const a = Math.cos(psi) * Math.cos(ksi)
+  const b = Math.sin(psi) * Math.cos(ksi)
+  const c = Math.sin(ksi)
+
+  const axisLength = Math.sqrt(a * a + b * b + c * c)
+
+  const result = []
+
+  for (const index of lights) {
+    const { x, y, z } = STATE.normalizedPositions[index]
+
+    const dx = x - x0
+    const dy = y - y0
+    const dz = z - z0
+
+    const cx = b * dz - dy * c
+    const cy = c * dx - dz * a
+    const cz = a * dy - dx * b
+
+    const distanceAlongAxis = (a * dx + b * dy + c * dz) / axisLength
+    const distanceFromAxis = Math.sqrt(cx * cx + cy * cy + cz * cz) / axisLength
+
+    if (h === 0) {
+      if (distanceAlongAxis === 0 && distanceFromAxis <= r) result.push(index)
+      continue
+    }
+
+    if (distanceAlongAxis < -h / 2 || distanceAlongAxis > h / 2) continue
+
+    const radiusAtPosition = (r * (distanceAlongAxis + h / 2)) / h
+    if (distanceFromAxis <= radiusAtPosition) result.push(index)
+  }
+
+  return result
+}
+
+/**
  * Gets a list of lights intersecting with the plane.
  *
  * @param x0 The x coordinate of the point in the plane.
